@@ -262,6 +262,14 @@ body.cart .drawer{transform:none;visibility:visible;transition:transform .6s var
 .wearhint{display:flex;align-items:center;gap:8px;font-size:11.5px;color:var(--mute);margin:0 0 4px}
 .wearhint i{width:6px;height:6px;border-radius:50%;background:var(--brand);flex:none;animation:wearDot 1.8s ease-in-out infinite}
 @keyframes wearDot{50%{transform:scale(1.7);opacity:.45}}
+.flylayer{position:fixed;inset:0;z-index:15;pointer-events:none;overflow:hidden}
+.flyp{position:fixed;left:0;top:0;border-radius:12px;background:var(--tile);overflow:hidden;isolation:isolate;box-shadow:0 16px 36px rgba(42,31,26,.24);will-change:transform,opacity}
+.flyp img{display:block;width:100%;height:100%;object-fit:cover;object-position:50% 20%;mix-blend-mode:multiply}
+.flyring{position:fixed;width:58px;height:58px;margin:-29px 0 0 -29px;border-radius:50%;border:1.5px solid var(--brand);animation:flyRing .62s var(--ease) forwards}
+@keyframes flyRing{from{transform:scale(.2);opacity:.95}to{transform:scale(1.55);opacity:0}}
+.fig img.g{height:calc(var(--fh)*var(--gk,1));opacity:0;pointer-events:none;filter:brightness(0) invert(.85) sepia(.2);transition:transform 1s var(--ease),opacity .28s ease,clip-path .55s var(--ease)}
+.fig img.g.on{opacity:1}
+.fig.dress .e1,.fig.dress .e2{opacity:0!important}
 .wearrail{display:none}
 @media (max-width:860px){
   .wearrail{position:absolute;z-index:7;right:10px;top:46%;transform:translateY(-50%);display:flex;flex-direction:column;gap:12px;opacity:0;pointer-events:none;transition:opacity .4s}
@@ -678,7 +686,7 @@ document.addEventListener('click', function (e) {
 });
 </script>
 <script id="bhw-js">
-/* tap a garment -> the model wears it (site 1) */
+/* tap a garment -> it flies to the model and she wears it (site 1) */
 (function () {
   var WEAR = {"3257":{"p":3264,"spot":[50,26],"k":1,"mode":"swap"},"3262":{"p":3312,"spot":[50,3],"k":1.0119,"mode":"add"},"3276":{"p":3328,"spot":[50,27],"k":1,"mode":"swap"},"3295":{"p":3311,"spot":[50,4],"k":1.0042,"mode":"add"},"3257b":{"p":3293,"spot":[48,26],"k":1,"mode":"swap"},"3262b":{"p":3324,"spot":[50,25],"k":1,"mode":"swap"}};
   var itemsEl = document.getElementById('items'), spotsBox = document.getElementById('spots');
@@ -733,29 +741,120 @@ document.addEventListener('click', function (e) {
     el.querySelectorAll('.e1,.e2').forEach(function (i) { i.src = src; });
     decorate();
   }
+  /* ---------- flying pieces ---------- */
+  var stageEl = document.getElementById('stage');
+  var calm = !!(window.matchMedia && matchMedia('(prefers-reduced-motion:reduce)').matches);
+  var layer = document.createElement('div'); layer.className = 'flylayer'; layer.setAttribute('aria-hidden', 'true');
+  document.body.appendChild(layer);
+  var dressT = [], busy = false, lastActive = active;
+  function spotOf(L, n) { return n === 2 ? L.wear.spot : L.items[n].spot; }
+  function srcEl(n) {
+    if (mode === 'detail' && getComputedStyle(rail).display !== 'none') return rail.querySelector('.wr[data-n="' + n + '"] .ph');
+    var row = itemsEl.querySelectorAll('.item')[n]; return row && row.querySelector('.thumb');
+  }
+  // where a garment sits on the figure, in viewport pixels (settled: measure the picture as it is now)
+  function point(L, s, settled) {
+    if (settled) {
+      var r = L.el.querySelector('.m').getBoundingClientRect();
+      if (r.width) return { x: r.left + r.width * s[0] / 100, y: r.top + r.height * s[1] / 100 };
+    }
+    var sr = stageEl.getBoundingClientRect(), D = detailGeom(), h = fh * D.s, w = h * L.ar;
+    return { x: sr.left + W / 2 - w / 2 + w * s[0] / 100, y: sr.top + H - (base - D.y) - h + h * s[1] / 100 };
+  }
+  function ring(p) {
+    var r = document.createElement('i'); r.className = 'flyring'; r.style.left = p.x + 'px'; r.style.top = p.y + 'px';
+    layer.appendChild(r); setTimeout(function () { r.remove(); }, 700);
+  }
+  function fly(from, pid, to, opt) {
+    opt = opt || {};
+    var done = false, finish = function () { if (done) return; done = true; el && el.remove(); if (!opt.back) ring(to); if (opt.done) opt.done(); };
+    var a = from && from.getBoundingClientRect(), el = null;
+    if (!a || !a.width || !document.body.animate) { finish(); return; }
+    el = document.createElement('div'); el.className = 'flyp' + (opt.dress ? ' dr' : '');
+    el.innerHTML = '<img src="' + IMG[P[pid].img] + '" alt="">';
+    var w = Math.max(48, Math.min(78, a.width)), h = w * 1.2;
+    el.style.width = w + 'px'; el.style.height = h + 'px';
+    layer.appendChild(el);
+    var x0 = a.left + a.width / 2 - w / 2, y0 = a.top + a.height / 2 - h / 2, x1 = to.x - w / 2, y1 = to.y - h / 2;
+    var dx = x1 - x0, dy = y1 - y0, lift = Math.min(110, 36 + Math.abs(dx) * .16), rot = (dx < 0 ? -1 : 1) * 13;
+    var T = function (x, y, sc, r) { return 'translate(' + x.toFixed(1) + 'px,' + y.toFixed(1) + 'px) scale(' + sc + ') rotate(' + r + 'deg)'; };
+    var kf = [
+      { transform: T(x0, y0, 1, 0), opacity: 1, offset: 0 },
+      { transform: T(x0 + dx * .5, y0 + dy * .5 - lift, 1.14, rot), opacity: 1, offset: .5 },
+      { transform: T(x1, y1, .62, 0), opacity: 1, offset: .86 },
+      { transform: T(x1, y1, .34, 0), opacity: 0, offset: 1 }
+    ];
+    if (opt.back) kf = kf.reverse().map(function (k) { k.offset = +(1 - k.offset).toFixed(2); return k; });
+    var ms = opt.ms || 640, an = el.animate(kf, { duration: ms, easing: 'cubic-bezier(.45,.05,.25,1)', fill: 'forwards' });
+    an.onfinish = finish; setTimeout(finish, ms + 260);
+  }
+  function stopDress() {
+    dressT.forEach(clearTimeout); dressT = [];
+    layer.querySelectorAll('.flyp.dr').forEach(function (e) { e.remove(); });
+    document.querySelectorAll('.fig img.g').forEach(function (e) { e.remove(); });
+    document.querySelectorAll('.fig.dress').forEach(function (e) { e.classList.remove('dress'); });
+  }
+  // opening a look: its pieces fly in one by one and the model appears from top to bottom
+  function dressIn() {
+    stopDress();
+    if (calm || mode !== 'detail') return;
+    var L = LOOKS[active]; if (!L.wear) return;
+    var list = [];
+    L.items.forEach(function (it, n) { if (wornNow(L, n)) { var s = spotOf(L, n); if (s) list.push({ n: n, p: it.p, s: s }); } });
+    if (!list.length) return;
+    list.sort(function (a, b) { return a.s[1] - b.s[1]; });
+    var g = document.createElement('img'); g.className = 'g'; g.alt = ''; g.draggable = false;
+    g.src = IMG[(L.alt ? 'wear-' : 'look-') + L.id]; if (L.alt) g.style.setProperty('--gk', L.wear.k);
+    g.style.clipPath = 'inset(0 0 0 0)';
+    L.el.appendChild(g); L.el.classList.add('dress');
+    g.offsetWidth; g.classList.add('on');
+    list.forEach(function (o, i) {
+      dressT.push(setTimeout(function () {
+        fly(srcEl(o.n), o.p, point(L, o.s, false), { dress: true, ms: 660, done: function () {
+          if (!g.parentNode) return;
+          var last = i === list.length - 1, cut = last ? 100 : (o.s[1] + list[i + 1].s[1]) / 2;
+          g.style.clipPath = 'inset(' + cut + '% 0 0 0)';
+          if (last) dressT.push(setTimeout(function () { g.remove(); L.el.classList.remove('dress'); }, 620));
+        } });
+      }, 520 + i * 280));
+    });
+  }
+
   var _render = renderLook;
-  renderLook = function () { _render(); decorate(); };
+  renderLook = function () {
+    _render(); decorate();
+    if (active !== lastActive) { lastActive = active; dressIn(); }
+  };
+  var _setMode = setMode;
+  setMode = function (m) { var was = mode; _setMode(m); if (mode !== was) dressIn(); };
   decorate();
 
-  function tapItem(n) {
-    var L = LOOKS[active], w = L.wear; if (!w || !L.items[n]) return;
-    var p = P[L.items[n].p], was = L.alt;
-    if (n === 2) L.alt = w.mode === 'add' ? !L.alt : true;
-    else if (n === 0 && w.mode === 'swap') L.alt = false;
-    if (L.alt !== was) {
-      setAlt(L);
-      toast(wornNow(L, n) ? 'Model geyindi · ' + p.cat + ' ' + p.name : p.cat + ' çıxarıldı');
-    } else toast('Model bunu artıq geyinib');
+  function tapItem(n, from) {
+    var L = LOOKS[active], w = L.wear; if (!w || !L.items[n] || busy) return;
+    var p = P[L.items[n].p], was = L.alt, next = was;
+    if (n === 2) next = w.mode === 'add' ? !was : true;
+    else if (n === 0 && w.mode === 'swap') next = false;
     var now = itemsEl.querySelectorAll('.item')[n];
     if (now) { now.classList.add('hl'); setTimeout(function () { now.classList.remove('hl'); }, 900); }
+    if (next === was) { toast('Model bunu artıq geyinib'); return; }
+    stopDress();
+    var puts = n === 2 ? next : true;
+    var commit = function () {
+      busy = false; L.alt = next; setAlt(L);
+      toast(puts ? 'Model geyindi · ' + p.cat + ' ' + p.name : p.cat + ' çıxarıldı');
+    };
+    if (calm || !from) { commit(); return; }
+    var to = point(L, spotOf(L, n), true);
+    if (puts) { busy = true; fly(from, L.items[n].p, to, { done: commit }); }
+    else { fly(from, L.items[n].p, to, { back: true, ms: 560 }); commit(); }
   }
   document.addEventListener('click', function (e) {
     if (!e.target.closest) return;
     var wr = e.target.closest('.wearrail .wr'), row = e.target.closest('#items .item');
-    if (wr) { e.preventDefault(); e.stopPropagation(); tapItem(+wr.dataset.n); return; }
+    if (wr) { e.preventDefault(); e.stopPropagation(); tapItem(+wr.dataset.n, wr.querySelector('.ph')); return; }
     if (!row || e.target.closest('.add')) return;
     e.preventDefault(); e.stopPropagation();
-    tapItem(Array.prototype.indexOf.call(itemsEl.querySelectorAll('.item'), row));
+    tapItem(Array.prototype.indexOf.call(itemsEl.querySelectorAll('.item'), row), row.querySelector('.thumb'));
     // on a phone the list sits under the figure: bring the model back into view
     var fig = LOOKS[active].el.querySelector('.m');
     if (fig && fig.getBoundingClientRect().top < 40 && window.scrollY > 0) window.scrollTo({ top: 0, behavior: 'smooth' });
