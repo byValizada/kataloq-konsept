@@ -15,7 +15,7 @@
 <meta property="og:url" content="https://byValizada.github.io/kataloq-konsept/">
 <meta name="twitter:card" content="summary_large_image">
 <style>
-  :root { --bg:#f4efe8; --ink:#2a211a; --mute:#75665a; --line:#dfd5c7; --card:#fffdf9; --btn:#3b2a1e; --wa:#12703f; }
+  :root { --bg:#f4efe8; --ink:#2a211a; --mute:#75665a; --line:#dfd5c7; --card:#fffdf9; --btn:#3b2a1e; }
   * { box-sizing:border-box; }
   html { scroll-behavior:smooth; }
   body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; -webkit-text-size-adjust:100%; }
@@ -27,7 +27,6 @@
   button, a.btn { font:inherit; cursor:pointer; -webkit-tap-highlight-color:transparent; }
   .btn { display:flex; align-items:center; justify-content:center; gap:8px; width:100%; min-height:46px; padding:10px 12px; border-radius:10px; border:1px solid transparent; font-weight:600; font-size:15px; text-decoration:none; text-align:center; line-height:1.2; }
   .btn svg { flex:none; width:18px; height:18px; fill:currentColor; }
-  .btn.wa { background:var(--wa); color:#fff; }
   .btn.dark { background:var(--btn); color:#fff; }
   .btn.ghost { background:transparent; color:var(--ink); border-color:#bfb19f; }
   .btn:active { opacity:.8; }
@@ -51,11 +50,8 @@
   h3 { font-size:15px; line-height:1.25; margin:10px 2px 2px; }
   .meta { color:var(--mute); font-size:13px; line-height:1.35; margin:0 2px 10px; flex:1; }
   .acts { display:grid; gap:6px; }
-  .site .acts { grid-template-columns:1fr 1fr; }
   .sr { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
   footer { margin-top:36px; padding-top:18px; border-top:1px solid var(--line); color:var(--mute); font-size:13px; max-width:70ch; }
-  .toast { position:fixed; left:50%; bottom:18px; transform:translateX(-50%); background:#2a211a; color:#fff; padding:10px 16px; border-radius:999px; font-size:14px; opacity:0; pointer-events:none; transition:opacity .2s; max-width:92vw; text-align:center; }
-  .toast.on { opacity:1; }
 </style>
 </head>
 <body>
@@ -81,11 +77,9 @@
   </section>
 
 </main>
-<div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script>
 (function () {
-  var WA = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 21l21-9L2 3v7l15 2-15 2z"/></svg>';
 
   var photos = [
     { f: 'img/brendhouse-palto-payiz.jpg', t: 'Palto · payız parkı', m: 'Palto Monica 00516 · Şalvar Massimo Dutti 2515' },
@@ -103,50 +97,16 @@
     { u: 'https://senin-uslubun-konsept.netlify.app', p: 'img/sayt-senin-uslubun.jpg', t: 'Sənin üslubun', m: 'Vitrin üslubunda mağaza səhifəsi' }
   ];
 
-  var here = location.href.split('#')[0];
-  var toastEl = document.getElementById('toast'), toastT;
-  function toast(msg) {
-    toastEl.textContent = msg; toastEl.classList.add('on');
-    clearTimeout(toastT); toastT = setTimeout(function () { toastEl.classList.remove('on'); }, 3200);
-  }
-  function abs(p) { return new URL(p, here).href; }
-  function openWa(text) { window.open('https://wa.me/?text=' + encodeURIComponent(text), '_blank', 'noopener'); }
   function el(tag, cls, html) { var e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; }
 
-  var cache = {};
-  function sendFile(btn, path, type, title) {
-    var name = path.split('/').pop();
-    var text = 'Brend House · ' + title;
-    function fallback() { openWa(text + '\n' + abs(path)); }
-    function share(file) {
-      return navigator.share({ files: [file], text: text }).catch(function (e) {
-        if (e && e.name === 'AbortError') return;
-        if (e && e.name === 'NotAllowedError') { btn.dataset.ready = '1'; btn.lastChild.textContent = 'Hazırdır — yenə bas'; return; }
-        fallback();
-      });
-    }
-    if (!navigator.share || !navigator.canShare) { fallback(); return; }
-    if (cache[path]) { btn.lastChild.textContent = 'Göndər'; share(cache[path]); return; }
-    btn.disabled = true; btn.lastChild.textContent = 'Hazırlanır…';
-    fetch(path).then(function (r) { if (!r.ok) throw new Error('x'); return r.blob(); }).then(function (b) {
-      var file = new File([b], name, { type: type });
-      btn.disabled = false; btn.lastChild.textContent = 'Göndər';
-      if (!navigator.canShare({ files: [file] })) { fallback(); return; }
-      cache[path] = file; return share(file);
-    }).catch(function () { btn.disabled = false; btn.lastChild.textContent = 'Göndər'; fallback(); });
-  }
-
-  function waBtn(label) { var b = el('button', 'btn wa', WA + '<span></span>'); b.type = 'button'; b.lastChild.textContent = label; return b; }
   function dlBtn(path) { var a = el('a', 'btn ghost'); a.href = path; a.download = path.split('/').pop(); a.textContent = 'Yüklə'; return a; }
 
   var pg = document.getElementById('photos');
   photos.forEach(function (x) {
     var c = el('article', 'card photo');
     var img = el('img', 'media'); img.src = x.f; img.alt = x.t + ' — ' + x.m; img.loading = 'lazy'; img.width = 1440; img.height = 1800;
-    var acts = el('div', 'acts'), b = waBtn('Göndər');
-    b.setAttribute('aria-label', x.t + ' şəklini göndər');
-    b.onclick = function () { sendFile(b, x.f, 'image/jpeg', x.t); };
-    acts.appendChild(b); acts.appendChild(dlBtn(x.f));
+    var acts = el('div', 'acts');
+    acts.appendChild(dlBtn(x.f));
     c.appendChild(img); c.appendChild(el('h3', '', x.t)); c.appendChild(el('p', 'meta', x.m)); c.appendChild(acts);
     pg.appendChild(c);
   });
@@ -157,10 +117,8 @@
     var v = el('video', 'media'); v.controls = true; v.playsInline = true; v.preload = 'none'; v.poster = x.p; v.src = x.f;
     v.setAttribute('playsinline', ''); v.setAttribute('aria-label', x.t);
     v.addEventListener('play', function () { document.querySelectorAll('video').forEach(function (o) { if (o !== v) o.pause(); }); });
-    var acts = el('div', 'acts'), b = waBtn('Göndər');
-    b.setAttribute('aria-label', x.t + ' videosunu göndər');
-    b.onclick = function () { sendFile(b, x.f, 'video/mp4', x.t); };
-    acts.appendChild(b); acts.appendChild(dlBtn(x.f));
+    var acts = el('div', 'acts');
+    acts.appendChild(dlBtn(x.f));
     c.appendChild(v); c.appendChild(el('h3', '', x.t)); c.appendChild(el('p', 'meta', x.m)); c.appendChild(acts);
     vg.appendChild(c);
   });
@@ -171,11 +129,9 @@
     var link = el('a'); link.href = x.u; link.target = '_blank'; link.rel = 'noopener';
     var img = el('img', 'media'); img.src = x.p; img.alt = x.t + ' saytının görünüşü'; img.loading = 'lazy'; img.width = 960; img.height = 573;
     link.appendChild(img);
-    var acts = el('div', 'acts'), b = waBtn('Göndər'), o = el('a', 'btn dark');
-    b.setAttribute('aria-label', x.t + ' saytını göndər');
-    b.onclick = function () { openWa('Brend House · ' + x.t + ' (konsept sayt)\n' + x.u); };
+    var acts = el('div', 'acts'), o = el('a', 'btn dark');
     o.href = x.u; o.target = '_blank'; o.rel = 'noopener'; o.textContent = 'Saytı aç';
-    acts.appendChild(b); acts.appendChild(o);
+    acts.appendChild(o);
     c.appendChild(link); c.appendChild(el('h3', '', x.t)); c.appendChild(el('p', 'meta', x.m)); c.appendChild(acts);
     sg.appendChild(c);
   });
