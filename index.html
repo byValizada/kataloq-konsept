@@ -52,6 +52,7 @@
   .meta { color:var(--mute); font-size:13px; line-height:1.35; margin:0 2px 10px; flex:1; }
   .acts { display:grid; gap:6px; }
   .site .acts { grid-template-columns:1fr 1fr; }
+  .sr { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
   footer { margin-top:36px; padding-top:18px; border-top:1px solid var(--line); color:var(--mute); font-size:13px; max-width:70ch; }
   .toast { position:fixed; left:50%; bottom:18px; transform:translateX(-50%); background:#2a211a; color:#fff; padding:10px 16px; border-radius:999px; font-size:14px; opacity:0; pointer-events:none; transition:opacity .2s; max-width:92vw; text-align:center; }
   .toast.on { opacity:1; }
@@ -59,18 +60,7 @@
 </head>
 <body>
 <main>
-  <header>
-    <p class="eyebrow">Konsept kataloqu</p>
-    <h1>Brend House üçün reklam materialları</h1>
-    <p class="lead">4 şəkil, 3 video və 3 sayt — hamısı bir yerdə və hamısı brendhouse.az geyimləri ilə. Bütün kataloqu bir mesajla göndərə, ya da bəyəndiyini seçib ayrıca göndərə bilərsən.</p>
-    <button class="btn wa hero-btn" id="sendAll" type="button"></button>
-  </header>
-
-  <nav aria-label="Bölmələr">
-    <a href="#sekiller">Şəkillər <span>4</span></a>
-    <a href="#videolar">Videolar <span>3</span></a>
-    <a href="#saytlar">Saytlar <span>3</span></a>
-  </nav>
+  <h1 class="sr">Brend House üçün reklam konsepti · kataloq</h1>
 
   <section id="sekiller">
     <h2>Şəkillər</h2>
@@ -194,11 +184,6 @@
     sg.appendChild(c);
   });
 
-  var all = document.getElementById('sendAll');
-  all.innerHTML = WA + '<span>Bütün kataloqu WhatsApp-da göndər</span>';
-  all.onclick = function () {
-    openWa('Brend House üçün hazırladığım reklam konsepti — 4 şəkil, 3 video və 3 sayt bir kataloqda:\n' + here);
-  };
 })();
 </script>
 </body>
